@@ -28,8 +28,16 @@ jobs:
           fetch-depth: 0
       - name: Scan repository history with Gitleaks
         run: |
+          set +e
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect \
-            --source=/repo --redact --no-banner --exit-code=1
+            --source=/repo --redact --no-banner --exit-code=1 \
+            --report-format=json --report-path=/repo/gitleaks-report.json
+          scan_status=$?
+          if [ -f gitleaks-report.json ]; then
+            jq -r '.[] | "Gitleaks finding: rule=\(.RuleID) file=\(.File) commit=\(.Commit) line=\(.StartLine) description=\(.Description)"' gitleaks-report.json
+            rm -f gitleaks-report.json
+          fi
+          exit "$scan_status"
 
   dependency-audit:
     name: npm dependency audit
