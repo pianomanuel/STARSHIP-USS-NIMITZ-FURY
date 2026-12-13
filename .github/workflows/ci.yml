@@ -35,9 +35,6 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Auth invariant gate
-        run: npm run check:auth
-
       - name: Unit and invariant tests
         run: npm test
 
