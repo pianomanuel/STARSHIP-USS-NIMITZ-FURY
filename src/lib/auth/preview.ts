@@ -10,11 +10,10 @@
  * injection. When deployed the deployer injects a per-app
  * `GROK_AUTH_*` that overrides these (see `server.ts`).
  *
- * These MUST equal the broker's `GROK_PREVIEW_CLIENT_ID` /
- * `GROK_PREVIEW_CLIENT_SECRET` (set in the broker's Vercel env; the broker stores
- * only the secret's `base64url(SHA-256)` hash). This is a dedicated, low-privilege
- * client (preview-only, `*.grok-sandbox.com`) — rotate it by regenerating the
- * broker env var and this constant together.
+ * The client ID is not a credential. The client secret MUST be injected as
+ * `GROK_AUTH_CLIENT_SECRET` from encrypted environment storage. Never commit
+ * the secret here or to any repository. Without that environment variable,
+ * federated preview sign-in remains disabled (fail closed).
  */
 export const PREVIEW_CLIENT_ID = "grok_preview";
 // Intentionally empty: credentials are supplied only through encrypted env.
