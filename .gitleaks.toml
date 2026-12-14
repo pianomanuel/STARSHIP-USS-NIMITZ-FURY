@@ -1,0 +1,17 @@
+title = "STARSHIP secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The preview client secret was removed from the working tree. These older commits still contain the previous constant."
+condition = "AND"
+commits = [
+  "0d841eb09dfae8243ca39a2c1a42d907f3f234eb",
+  "5bc970eb67b2bcd2608733e1983f1b0746bb9e24",
+  "1b5d10ec5493f05cef76476493e1e01cc8c91585",
+  "29c27477fd5f5002d14d7c1fc7653fd16674401e",
+  "03346b5f4da99fe43fd3f6f7abf346fd7c6b5bb3",
+  "06932d536c9c439eb27a7ffce3757e0b782679fa",
+]
+paths = ['''(^|/)src/lib/auth/preview\.ts$''']
