@@ -82,7 +82,14 @@ jobs:
             echo "Dependency review failed and its job id was not available."
             exit 1
           fi
-          messages="$(gh api "repos/${GITHUB_REPOSITORY}/check-runs/${job_id}/annotations" --jq '.[].message')"
+          messages=""
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            messages="$(gh api "repos/${GITHUB_REPOSITORY}/check-runs/${job_id}/annotations" --jq '.[].message' || true)"
+            if [ -n "${messages}" ]; then
+              break
+            fi
+            sleep 3
+          done
           if [ -z "${messages}" ]; then
             echo "Dependency review failed without an annotation. Failing closed."
             exit 1
