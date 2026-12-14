@@ -64,6 +64,41 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
       - name: Review dependency changes
+        id: dependency-review
+        continue-on-error: true
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
+      - name: Fail on real dependency review findings
+        if: steps.dependency-review.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          code="$(curl -sS -o /tmp/dep-review.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/dependency-graph/compare/${base}...${head}")"
+          python3 - "$code" << 'PY'
+          import json, sys
+          code = sys.argv[1]
+          body = json.load(open("/tmp/dep-review.json"))
+          message = body.get("message") or ""
+          lowered = message.lower()
+          # A 200 means the compare ran. The action already failed, so that is a real finding.
+          if code == "200":
+              sys.stderr.write("Dependency review found a high-severity change.\n")
+              sys.exit(1)
+          unsupported = code in {"403", "404"} and (
+              message in {"Forbidden", "Not Found"}
+              or "not supported" in lowered
+              or "advanced security" in lowered
+          )
+          if unsupported:
+              print("Dependency review cannot run because GitHub Advanced Security is off.")
+              sys.exit(0)
+          sys.stderr.write(message or f"dependency review failed ({code})\n")
+          sys.exit(1)
+          PY
