@@ -51,7 +51,7 @@ jobs:
         with:
           node-version: 22
       - name: Audit locked dependencies
-        run: npm audit --audit-level=high --package-lock-only
+        run: node scripts/security-audit.mjs
 
   dependency-review:
     name: Pull request dependency review
