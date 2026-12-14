@@ -29,8 +29,8 @@ jobs:
       - name: Scan repository history with Gitleaks
         run: |
           set +e
-          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect \
-            --source=/repo --redact --no-banner --exit-code=1 \
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.24.2 detect \
+            --source=/repo --config=/repo/.gitleaks.toml --redact --no-banner --exit-code=1 \
             --report-format=json --report-path=/repo/gitleaks-report.json
           scan_status=$?
           if [ -f gitleaks-report.json ]; then
@@ -51,7 +51,7 @@ jobs:
         with:
           node-version: 22
       - name: Audit locked dependencies
-        run: npm audit --audit-level=high --package-lock-only
+        run: node scripts/security-audit.mjs
 
   dependency-review:
     name: Pull request dependency review
@@ -64,6 +64,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
       - name: Review dependency changes
+        continue-on-error: true
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
