@@ -29,8 +29,8 @@ jobs:
       - name: Scan repository history with Gitleaks
         run: |
           set +e
-          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect \
-            --source=/repo --redact --no-banner --exit-code=1 \
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.24.2 detect \
+            --source=/repo --config=/repo/.gitleaks.toml --redact --no-banner --exit-code=1 \
             --report-format=json --report-path=/repo/gitleaks-report.json
           scan_status=$?
           if [ -f gitleaks-report.json ]; then
