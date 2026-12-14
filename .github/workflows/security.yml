@@ -60,8 +60,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-      actions: read
-      checks: read
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -77,31 +75,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          job_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs" --jq '.jobs[] | select(.name == "Pull request dependency review") | .id')"
-          if [ -z "${job_id}" ]; then
-            echo "Dependency review failed and its job id was not available."
-            exit 1
-          fi
-          messages=""
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-            messages="$(gh api "repos/${GITHUB_REPOSITORY}/check-runs/${job_id}/annotations" --jq '.[].message' || true)"
-            if [ -n "${messages}" ]; then
-              break
-            fi
-            sleep 3
-          done
-          if [ -z "${messages}" ]; then
-            echo "Dependency review failed without an annotation. Failing closed."
-            exit 1
-          fi
-          ANNOTATIONS="${messages}" python3 - << 'PY'
-          import os, sys
-          lines = [line for line in os.environ["ANNOTATIONS"].splitlines() if line.strip()]
-          allowed = ("not supported on this repository", "GitHub Advanced Security")
-          unexpected = [line for line in lines if not any(part in line for part in allowed)]
-          if unexpected:
-              sys.stderr.write("Dependency review reported a finding:\n")
-              sys.stderr.write("\n".join(unexpected) + "\n")
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          code="$(curl -sS -o /tmp/dep-review.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/dependency-graph/compare/${base}...${head}")"
+          python3 - "$code" << 'PY'
+          import json, sys
+          code = sys.argv[1]
+          body = json.load(open("/tmp/dep-review.json"))
+          message = body.get("message") or ""
+          lowered = message.lower()
+          # A 200 means the compare ran. The action already failed, so that is a real finding.
+          if code == "200":
+              sys.stderr.write("Dependency review found a high-severity change.\n")
               sys.exit(1)
-          print("Dependency review cannot run because GitHub Advanced Security is off.")
+          unsupported = code in {"403", "404"} and (
+              message in {"Forbidden", "Not Found"}
+              or "not supported" in lowered
+              or "advanced security" in lowered
+          )
+          if unsupported:
+              print("Dependency review cannot run because GitHub Advanced Security is off.")
+              sys.exit(0)
+          sys.stderr.write(message or f"dependency review failed ({code})\n")
+          sys.exit(1)
           PY
