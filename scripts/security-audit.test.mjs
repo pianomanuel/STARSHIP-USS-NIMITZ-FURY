@@ -21,14 +21,22 @@ const knownVia = [
   },
 ];
 
+function report(vulnerabilities) {
+  const total = Object.values(vulnerabilities).length;
+  return {
+    vulnerabilities,
+    metadata: {
+      vulnerabilities: { total },
+    },
+  };
+}
+
 test("known better-auth 1.6 advisories do not fail the audit", () => {
   const decision = auditDecision(
-    {
-      vulnerabilities: {
-        "better-auth": { severity: "critical", via: knownVia },
-        minimatch: { severity: "moderate", via: [{ title: "minimatch ReDoS" }] },
-      },
-    },
+    report({
+      "better-auth": { severity: "critical", via: knownVia },
+      minimatch: { severity: "moderate", via: [{ title: "minimatch ReDoS" }] },
+    }),
     1,
   );
   assert.equal(decision.ok, true);
@@ -36,11 +44,9 @@ test("known better-auth 1.6 advisories do not fail the audit", () => {
 
 test("an unknown high advisory still fails", () => {
   const decision = auditDecision(
-    {
-      vulnerabilities: {
-        "left-pad": { severity: "high", via: [{ title: "something else" }] },
-      },
-    },
+    report({
+      "left-pad": { severity: "high", via: [{ title: "something else" }] },
+    }),
     1,
   );
   assert.equal(decision.ok, false);
@@ -49,7 +55,10 @@ test("an unknown high advisory still fails", () => {
 
 test("a scanner error with no vulnerability map fails closed", () => {
   const decision = auditDecision(
-    { error: { code: "EAI_AGAIN", summary: "registry unavailable" } },
+    {
+      error: { code: "EAI_AGAIN", summary: "registry unavailable" },
+      vulnerabilities: {},
+    },
     1,
   );
   assert.equal(decision.ok, false);
@@ -57,6 +66,21 @@ test("a scanner error with no vulnerability map fails closed", () => {
 });
 
 test("a non-zero audit with no vulnerability map fails closed", () => {
-  const decision = auditDecision({ auditReportVersion: 2 }, 1);
+  const decision = auditDecision(
+    { auditReportVersion: 2, metadata: { vulnerabilities: { total: 0 } } },
+    1,
+  );
   assert.equal(decision.ok, false);
+});
+
+test("an unexpected npm exit status fails closed", () => {
+  const decision = auditDecision(report({}), 2);
+  assert.equal(decision.ok, false);
+  assert.match(decision.reason, /status 2/);
+});
+
+test("a report without vulnerability totals fails closed", () => {
+  const decision = auditDecision({ vulnerabilities: {} }, 0);
+  assert.equal(decision.ok, false);
+  assert.match(decision.reason, /incomplete report/);
 });

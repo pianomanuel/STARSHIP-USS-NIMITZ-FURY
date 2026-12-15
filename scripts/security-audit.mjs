@@ -30,22 +30,37 @@ export function blockingAdvisories(report) {
 }
 
 export function auditDecision(report, status) {
-  if (!report || typeof report !== "object") {
+  if (!report || typeof report !== "object" || Array.isArray(report)) {
     return { ok: false, reason: "npm audit did not return a report" };
   }
-  if (report.error && !report.vulnerabilities) {
+  if (report.error) {
     const summary =
       report.error.summary || report.error.message || "npm audit failed";
     return { ok: false, reason: summary };
   }
-  const blocking = blockingAdvisories(report);
-  if (blocking === null) {
+  if (status !== 0 && status !== 1) {
     return {
       ok: false,
-      reason:
-        status === 0
-          ? "npm audit report did not include vulnerabilities"
-          : "npm audit failed before it could report vulnerabilities",
+      reason: `npm audit exited unexpectedly with status ${status}`,
+    };
+  }
+  const blocking = blockingAdvisories(report);
+  const totals = report.metadata?.vulnerabilities;
+  if (
+    blocking === null ||
+    !totals ||
+    typeof totals !== "object" ||
+    typeof totals.total !== "number"
+  ) {
+    return {
+      ok: false,
+      reason: "npm audit returned an incomplete report",
+    };
+  }
+  if (status === 1 && totals.total === 0) {
+    return {
+      ok: false,
+      reason: "npm audit failed without reporting any vulnerabilities",
     };
   }
   if (blocking.length) {
