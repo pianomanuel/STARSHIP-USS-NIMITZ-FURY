@@ -3,8 +3,12 @@ title = "STARSHIP secret scan"
 [extend]
 useDefault = true
 
-[allowlist]
-description = "The preview client secret was removed from the working tree. These older commits still contain the previous constant."
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "The preview client secret was removed from the working tree. These older commits still contain the previous constant, and only in src/lib/auth/preview.ts."
+condition = "AND"
 commits = [
   "0d841eb09dfae8243ca39a2c1a42d907f3f234eb",
   "5bc970eb67b2bcd2608733e1983f1b0746bb9e24",
@@ -13,4 +17,4 @@ commits = [
   "03346b5f4da99fe43fd3f6f7abf346fd7c6b5bb3",
   "06932d536c9c439eb27a7ffce3757e0b782679fa",
 ]
-paths = ['''(^|/)src/lib/auth/preview\.ts$''']
+paths = ['''src/lib/auth/preview\.ts''']
